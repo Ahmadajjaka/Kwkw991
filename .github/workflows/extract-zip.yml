@@ -22,6 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          token: ${{ secrets.MAMO_TOKEN }}
           persist-credentials: true
 
       - name: Verify ZIP File
@@ -59,8 +60,8 @@ jobs:
 
           if temp.exists():
               shutil.rmtree(temp)
-          temp.mkdir(parents=True)
 
+          temp.mkdir(parents=True)
           count = 0
 
           with zipfile.ZipFile(archive) as z:
@@ -72,14 +73,15 @@ jobs:
                       raise SystemExit(f"Unsafe archive path: {name}")
 
                   mode = item.external_attr >> 16
+
                   if stat.S_ISLNK(mode):
                       raise SystemExit(f"Symbolic link rejected: {name}")
 
-                  if item.is_dir():
-                      target.mkdir(parents=True, exist_ok=True)
+                  if "__MACOSX/" in name or name.startswith("__MACOSX/"):
                       continue
 
-                  if "__MACOSX/" in name or name.startswith("__MACOSX/"):
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
                       continue
 
                   target.parent.mkdir(parents=True, exist_ok=True)
@@ -114,6 +116,7 @@ jobs:
           fi
 
           echo "Extraction verification completed."
+
           find . -maxdepth 3 -type f \
             ! -path './.git/*' | head -200
 
@@ -121,7 +124,7 @@ jobs:
         shell: bash
         run: |
           rm -- "خردوات-المامو (5).zip"
-          echo "Original ZIP deleted after successful extraction."
+          echo "Original ZIP deleted from working directory."
 
       - name: Commit and Push Extracted Files
         shell: bash
@@ -138,10 +141,13 @@ jobs:
           fi
 
           git commit -m "Extract MAMO project ZIP and remove archive"
+
           git push origin HEAD:main
 
       - name: Extraction Summary
+        if: success()
+        shell: bash
         run: |
           echo "ZIP extraction completed successfully."
           echo "Files committed to main."
-          echo "Original archive removed."
+          echo "Original archive removed from repository."
